@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Record Female Lines — Deodorant (Tagalog)</title>
+  <title>Record Female Lines — Deodorant (Auto-Upload)</title>
   <style>
     :root {
       --bg: #f6f5f1;
@@ -13,6 +13,8 @@
       --border: #e2e0d8;
       --accent: #d1312e;
       --ok: #15803d;
+      --ok-soft: #ecfdf3;
+      --warn: #b45309;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -33,11 +35,12 @@
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.03);
     }
     .card.recording { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(209,49,46,0.14); }
-    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+    .card.uploaded { border-color: #86efac; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; flex-wrap: wrap; }
     .beat { font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.03em; }
     .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
     .line-text { font-size: 20px; font-weight: 700; line-height: 1.35; }
@@ -57,9 +60,27 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
     .btn-rec { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
     .timer { font-size: 13px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
     audio { width: 100%; height: 38px; margin-top: 2px; }
-    .saved-badge { font-size: 12px; font-weight: 700; color: var(--ok); }
+    .badge { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); }
+    .badge-busy { background: #fef3c7; color: var(--warn); }
+    .badge-err { background: #fee2e2; color: var(--accent); }
+    .token-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input[type="password"], input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .hint { font-size: 12px; color: var(--muted); }
+    .hint a { color: var(--accent); font-weight: 600; text-decoration: none; }
     .warn-box { display: none; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; font-size: 13px; padding: 12px 14px; border-radius: 12px; }
     .warn-box.show { display: block; }
   </style>
@@ -69,11 +90,28 @@
     <header>
       <div class="eyebrow">
         <span>Deodorant · Miss Voice</span>
-        <span id="done-count">0 / 2 recorded</span>
+        <span id="done-count">0 / 2 uploaded</span>
       </div>
-      <h1>Record the 2 Female Lines</h1>
-      <p class="sub">Speak playfully — I'll clean the noise and convert your voice into a bright cartoon lady voice (100% free &amp; commercial-safe)!</p>
+      <h1>Record &amp; Auto-Upload</h1>
+      <p class="sub">Tap <strong>Record</strong> → <strong>Stop</strong>, and each clip automatically pushes straight to your private GitHub repo (<code>biyahengkatagay/reels-voice-uploads</code>). Re-recording overwrites the old take.</p>
     </header>
+
+    <!-- One-time GitHub Auto-Upload Setup (stored ONLY in this browser's localStorage) -->
+    <section class="card" id="gh-card">
+      <div class="card-top">
+        <span style="font-weight:800; font-size:13px;">GitHub Auto-Upload</span>
+        <span id="gh-status" class="badge badge-busy">Not connected</span>
+      </div>
+      <div id="gh-form" class="token-row">
+        <input id="gh-token" type="password" placeholder="Paste fine-grained GitHub token (github_pat_...)" autocomplete="off" />
+        <button id="gh-save" type="button" class="btn-primary btn-sm">Save</button>
+      </div>
+      <div id="gh-connected-row" style="display:none; justify-content:space-between; align-items:center; gap:8px;">
+        <span class="hint">Saved locally on this device only. Target: <code>reels-voice-uploads/uploads/</code></span>
+        <button id="gh-clear" type="button" class="btn-sm">Disconnect</button>
+      </div>
+      <p class="hint" id="gh-help">One-time setup: create a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> scoped ONLY to <strong>reels-voice-uploads</strong> with <strong>Contents: Read &amp; write</strong>. It never leaves your phone except to upload to GitHub.</p>
+    </section>
 
     <div id="mic-warning" class="warn-box">
       Microphone access was blocked. Allow mic permissions in your browser settings and tap <strong>Record</strong> again.
@@ -81,24 +119,109 @@
 
     <main id="lines" style="display:flex; flex-direction:column; gap:12px;"></main>
 
-    <section class="card">
-      <button id="download-all" type="button" class="btn-primary" disabled>Download both clips</button>
-      <p style="font-size:13px; color:var(--muted);">Then upload them to your private repo:<br /><a href="https://github.com/biyahengkatagay/reels-voice-uploads/upload/main" style="color:var(--accent); font-weight:700; text-decoration:none;">github.com/biyahengkatagay/reels-voice-uploads →</a></p>
-    </section>
+    <p class="hint" style="text-align:center;">
+      <a href="./index.html">← 6-line Taglish Recorder</a> · <a href="https://github.com/biyahengkatagay/reels-voice-uploads" target="_blank" rel="noopener">Open Private Repo</a>
+    </p>
   </div>
 
   <script>
+    const REPO_OWNER = 'biyahengkatagay';
+    const REPO_NAME = 'reels-voice-uploads';
+    const UPLOAD_DIR = 'uploads';
+    const TOKEN_KEY = 'reels_gh_upload_pat_v1';
+
     const SCRIPT_LINES = [
       { id: 'miss-1', beat: 'Line 1 · Denial', target: '1.4s', text: 'Ha? Wala po, kuya!' },
       { id: 'miss-2', beat: 'Line 2 · Punchline', target: '1.8s', text: 'Hehe… salamat po, kuya!' }
     ];
+
     const recordings = {};
     let activeRecorder = null, activeLineId = null, activeStream = null, timerInterval = null, recStart = 0;
 
+    function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+    function updateGhUI() {
+      const has = !!getToken();
+      const st = document.getElementById('gh-status');
+      st.textContent = has ? '✓ Auto-upload ON' : 'Not connected';
+      st.className = 'badge ' + (has ? 'badge-ok' : 'badge-busy');
+      document.getElementById('gh-form').style.display = has ? 'none' : 'flex';
+      document.getElementById('gh-help').style.display = has ? 'none' : 'block';
+      document.getElementById('gh-connected-row').style.display = has ? 'flex' : 'none';
+    }
+    document.getElementById('gh-save').onclick = () => {
+      const val = document.getElementById('gh-token').value.trim();
+      if (!val) return;
+      localStorage.setItem(TOKEN_KEY, val);
+      document.getElementById('gh-token').value = '';
+      updateGhUI();
+    };
+    document.getElementById('gh-clear').onclick = () => {
+      localStorage.removeItem(TOKEN_KEY);
+      updateGhUI();
+    };
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function uploadToGitHub(id) {
+      const rec = recordings[id];
+      const token = getToken();
+      if (!rec) return;
+      if (!token) {
+        rec.uploadState = 'no_token';
+        rec.uploadMsg = 'Connect token above to auto-upload';
+        render();
+        return;
+      }
+      rec.uploadState = 'uploading';
+      rec.uploadMsg = 'Uploading…';
+      render();
+
+      const filename = `deodorant-${id}.${rec.ext}`;
+      const path = `${UPLOAD_DIR}/${filename}`;
+      const apiUrl = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${path}`;
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+
+      try {
+        let sha;
+        const getRes = await fetch(apiUrl, { headers });
+        if (getRes.ok) {
+          const existing = await getRes.json();
+          sha = existing.sha;
+        }
+        const content = await blobToBase64(rec.blob);
+        const body = {
+          message: `Upload ${filename} (${rec.duration.toFixed(1)}s)`,
+          content
+        };
+        if (sha) body.sha = sha;
+        const putRes = await fetch(apiUrl, { method: 'PUT', headers, body: JSON.stringify(body) });
+        if (!putRes.ok) {
+          const err = await putRes.json().catch(() => ({}));
+          throw new Error(err.message || `HTTP ${putRes.status}`);
+        }
+        rec.uploadState = 'uploaded';
+        rec.uploadMsg = '✓ Uploaded to GitHub';
+      } catch (e) {
+        rec.uploadState = 'error';
+        rec.uploadMsg = `Upload failed: ${e.message}`;
+      }
+      render();
+    }
+
     function updateProgress() {
-      const n = Object.keys(recordings).length;
-      document.getElementById('done-count').textContent = `${n} / ${SCRIPT_LINES.length} recorded`;
-      document.getElementById('download-all').disabled = n === 0;
+      const done = Object.values(recordings).filter(r => r.uploadState === 'uploaded').length;
+      document.getElementById('done-count').textContent = `${done} / ${SCRIPT_LINES.length} uploaded`;
     }
     function pickMime() {
       for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']) {
@@ -119,32 +242,48 @@
         const rec = recordings[item.id];
         const isRec = activeLineId === item.id;
         const card = document.createElement('article');
-        card.className = 'card' + (isRec ? ' recording' : '');
+        card.className = 'card' + (isRec ? ' recording' : (rec && rec.uploadState === 'uploaded' ? ' uploaded' : ''));
+
+        let statusBadge = '';
+        if (rec && !isRec) {
+          const cls = rec.uploadState === 'uploaded' ? 'badge-ok' : (rec.uploadState === 'error' ? 'badge-err' : 'badge-busy');
+          statusBadge = `<span class="badge ${cls}">${rec.uploadMsg}</span>`;
+        }
         const top = document.createElement('div');
         top.className = 'card-top';
-        top.innerHTML = `<span class="beat">${item.beat}</span><span class="meta">${rec ? `<span class="saved-badge">Saved ${rec.duration.toFixed(1)}s</span> · ` : ''}Target ~${item.target}</span>`;
+        top.innerHTML = `<span class="beat">${item.beat}</span><span class="meta">${rec ? `${rec.duration.toFixed(1)}s · ` : ''}Target ~${item.target}</span>${statusBadge}`;
+
         const text = document.createElement('p');
         text.className = 'line-text';
         text.textContent = item.text;
+
         const controls = document.createElement('div');
         controls.className = 'controls';
         const recBtn = document.createElement('button');
         recBtn.type = 'button';
         recBtn.className = isRec ? 'btn-rec' : 'btn-primary';
-        recBtn.textContent = isRec ? '■ Stop' : (rec ? 'Redo line' : '● Record');
+        recBtn.textContent = isRec ? '■ Stop & Upload' : (rec ? 'Redo line' : '● Record');
         recBtn.onclick = () => isRec ? stopRecording() : startRecording(item.id);
         controls.appendChild(recBtn);
+
         if (isRec) {
           const t = document.createElement('span');
           t.id = 'rec-timer'; t.className = 'timer'; t.textContent = 'Recording 0.0s';
           controls.appendChild(t);
         }
         if (rec && !isRec) {
+          if (rec.uploadState !== 'uploaded' && rec.uploadState !== 'uploading') {
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button'; upBtn.textContent = 'Upload now';
+            upBtn.onclick = () => uploadToGitHub(item.id);
+            controls.appendChild(upBtn);
+          }
           const dlBtn = document.createElement('button');
-          dlBtn.type = 'button'; dlBtn.textContent = 'Download clip';
+          dlBtn.type = 'button'; dlBtn.className = 'btn-sm'; dlBtn.textContent = 'Download';
           dlBtn.onclick = () => downloadOne(item.id);
           controls.appendChild(dlBtn);
         }
+
         card.appendChild(top); card.appendChild(text); card.appendChild(controls);
         if (rec && !isRec) {
           const audio = document.createElement('audio');
@@ -170,10 +309,15 @@
         const ext = finalMime.includes('mp4') ? 'm4a' : (finalMime.includes('ogg') ? 'ogg' : 'webm');
         const blob = new Blob(chunks, { type: finalMime });
         if (recordings[lineId]) URL.revokeObjectURL(recordings[lineId].url);
-        recordings[lineId] = { blob, url: URL.createObjectURL(blob), mime: finalMime, ext, duration: (Date.now() - recStart) / 1000 };
+        recordings[lineId] = {
+          blob, url: URL.createObjectURL(blob), mime: finalMime, ext,
+          duration: (Date.now() - recStart) / 1000,
+          uploadState: 'pending', uploadMsg: 'Preparing…'
+        };
         if (activeStream) activeStream.getTracks().forEach(tr => tr.stop());
         activeStream = null; activeRecorder = null; activeLineId = null;
-        clearInterval(timerInterval); render();
+        clearInterval(timerInterval);
+        uploadToGitHub(lineId);
       };
       activeRecorder.start(); render();
       timerInterval = setInterval(() => {
@@ -182,9 +326,8 @@
       }, 100);
     }
     function stopRecording() { if (activeRecorder && activeRecorder.state !== 'inactive') activeRecorder.stop(); }
-    document.getElementById('download-all').onclick = () => {
-      Object.keys(recordings).forEach((id, i) => setTimeout(() => downloadOne(id), i * 350));
-    };
+
+    updateGhUI();
     render();
   </script>
 </body>
