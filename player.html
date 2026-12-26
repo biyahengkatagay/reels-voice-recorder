@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reels Video Player — BiyahengKatagay</title>
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --card: #ffffff;
+      --ink: #141414;
+      --muted: #666560;
+      --border: #e2e0d8;
+      --accent: #d1312e;
+      --ok: #15803d;
+      --ok-soft: #ecfdf3;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+      padding: 18px 16px 48px;
+    }
+    .wrap { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .eyebrow { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; }
+    .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+    .badge-ok { background: var(--ok-soft); color: var(--ok); }
+    .badge-busy { background: #fef3c7; color: #b45309; }
+    input[type="password"] {
+      flex: 1; min-width: 180px; padding: 10px 12px;
+      border: 1.5px solid var(--border); border-radius: 10px;
+      font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--bg); color: var(--ink);
+    }
+    button {
+      appearance: none; border: 1.5px solid var(--border); background: var(--card);
+      color: var(--ink); font-size: 13px; font-weight: 700;
+      padding: 9px 14px; border-radius: 10px; cursor: pointer;
+    }
+    .btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .video-box {
+      width: 100%; background: #000; border-radius: 14px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    video { width: 100%; max-height: 70vh; display: block; }
+    audio { width: 100%; }
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .item {
+      width: 100%; text-align: left; display: flex; justify-content: space-between;
+      align-items: center; gap: 10px; padding: 12px 14px;
+      border-radius: 12px; border: 1.5px solid var(--border);
+      background: var(--bg); color: var(--ink); cursor: pointer;
+    }
+    .item.active { border-color: var(--accent); background: #fff; }
+    .item-name { font-size: 14px; font-weight: 700; word-break: break-word; }
+    .item-meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .hint a { color: var(--accent); font-weight: 600; text-decoration: none; }
+    .status { font-size: 13px; color: var(--muted); text-align: center; padding: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">
+        <span>BiyahengKatagay · Reels Studio</span>
+        <span id="file-count">0 files</span>
+      </div>
+      <h1>Private Video Player</h1>
+      <p class="sub">Watch your exported Reels and audio previews directly from <code>reels-voice-uploads/exports/</code> — no downloading needed.</p>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <span style="font-weight:800; font-size:13px;">GitHub Access Token</span>
+        <span id="gh-status" class="badge badge-busy">Not connected</span>
+      </div>
+      <div id="gh-form" style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input id="gh-token" type="password" placeholder="Paste fine-grained token (github_pat_...)" autocomplete="off" />
+        <button id="gh-save" type="button" class="btn-primary">Connect</button>
+      </div>
+      <div id="gh-connected" style="display:none; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="hint">Shared with your recorder token (saved on this device only).</span>
+        <div style="display:flex; gap:6px;">
+          <button id="refresh-btn" type="button">Refresh list</button>
+          <button id="gh-clear" type="button">Disconnect</button>
+        </div>
+      </div>
+      <p id="gh-help" class="hint">Same token used on the <a href="./deodorant.html">auto-upload recorder</a> (scoped to <strong>reels-voice-uploads</strong>, Contents: Read).</p>
+    </section>
+
+    <section class="card" id="player-card" style="display:none;">
+      <div class="row">
+        <span id="now-title" style="font-weight:800; font-size:14px; word-break:break-word;"></span>
+        <span id="load-state" class="hint"></span>
+      </div>
+      <div id="media-wrap"></div>
+    </section>
+
+    <section class="card">
+      <div style="font-weight:800; font-size:14px;">Exports in repo</div>
+      <div id="list" class="list">
+        <div class="status">Connect your GitHub token above to load videos.</div>
+      </div>
+    </section>
+
+    <p class="hint" style="text-align:center;">
+      <a href="./deodorant.html">Deodorant Recorder</a> · <a href="./index.html">6-Line Taglish Recorder</a>
+    </p>
+  </div>
+
+  <script>
+    const OWNER = 'biyahengkatagay';
+    const REPO = 'reels-voice-uploads';
+    const DIR = 'exports';
+    const TOKEN_KEY = 'reels_gh_upload_pat_v1';
+
+    let currentBlobUrl = null;
+    let activeName = null;
+    let files = [];
+
+    function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+    function fmtSize(b) {
+      if (b > 1024 * 1024) return (b / 1024 / 1024).toFixed(1) + ' MB';
+      return Math.round(b / 1024) + ' KB';
+    }
+
+    function updateUI() {
+      const has = !!getToken();
+      const st = document.getElementById('gh-status');
+      st.textContent = has ? '✓ Connected' : 'Not connected';
+      st.className = 'badge ' + (has ? 'badge-ok' : 'badge-busy');
+      document.getElementById('gh-form').style.display = has ? 'none' : 'flex';
+      document.getElementById('gh-help').style.display = has ? 'none' : 'block';
+      document.getElementById('gh-connected').style.display = has ? 'flex' : 'none';
+    }
+
+    document.getElementById('gh-save').onclick = () => {
+      const v = document.getElementById('gh-token').value.trim();
+      if (!v) return;
+      localStorage.setItem(TOKEN_KEY, v);
+      document.getElementById('gh-token').value = '';
+      updateUI();
+      loadList();
+    };
+    document.getElementById('gh-clear').onclick = () => {
+      localStorage.removeItem(TOKEN_KEY);
+      files = [];
+      activeName = null;
+      document.getElementById('player-card').style.display = 'none';
+      document.getElementById('list').innerHTML = '<div class="status">Disconnected. Connect your token to load videos.</div>';
+      document.getElementById('file-count').textContent = '0 files';
+      updateUI();
+    };
+    document.getElementById('refresh-btn').onclick = loadList;
+
+    async function loadList() {
+      const token = getToken();
+      if (!token) return;
+      const listEl = document.getElementById('list');
+      listEl.innerHTML = '<div class="status">Loading files from GitHub…</div>';
+      try {
+        const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${DIR}`, {
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        files = data
+          .filter(f => /\.(mp4|webm|mov|mp3|wav|m4a)$/i.test(f.name))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        document.getElementById('file-count').textContent = `${files.length} files`;
+        renderList();
+      } catch (e) {
+        listEl.innerHTML = `<div class="status" style="color:#d1312e;">Could not load files: ${e.message}</div>`;
+      }
+    }
+
+    function renderList() {
+      const listEl = document.getElementById('list');
+      if (!files.length) {
+        listEl.innerHTML = '<div class="status">No media files found in exports/.</div>';
+        return;
+      }
+      listEl.innerHTML = '';
+      files.forEach(f => {
+        const isAudio = /\.(mp3|wav|m4a)$/i.test(f.name);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item' + (activeName === f.name ? ' active' : '');
+        btn.innerHTML = `
+          <span class="item-name">${isAudio ? '🔊' : '🎬'} ${f.name}</span>
+          <span class="item-meta">${fmtSize(f.size)}</span>
+        `;
+        btn.onclick = () => playFile(f);
+        listEl.appendChild(btn);
+      });
+    }
+
+    async function playFile(file) {
+      const token = getToken();
+      if (!token) return;
+      activeName = file.name;
+      renderList();
+
+      const card = document.getElementById('player-card');
+      const title = document.getElementById('now-title');
+      const state = document.getElementById('load-state');
+      const wrap = document.getElementById('media-wrap');
+
+      card.style.display = 'flex';
+      title.textContent = file.name;
+      state.textContent = `Loading ${fmtSize(file.size)}…`;
+      wrap.innerHTML = '';
+
+      try {
+        // Fetch raw binary from GitHub Contents API with auth header for private repo
+        const res = await fetch(file.url, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github.raw'
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const isAudio = /\.(mp3|wav|m4a)$/i.test(file.name);
+        const mime = isAudio
+          ? (file.name.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg')
+          : 'video/mp4';
+        const typed = new Blob([blob], { type: mime });
+        if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = URL.createObjectURL(typed);
+
+        if (isAudio) {
+          const a = document.createElement('audio');
+          a.controls = true;
+          a.autoplay = true;
+          a.src = currentBlobUrl;
+          wrap.appendChild(a);
+        } else {
+          const box = document.createElement('div');
+          box.className = 'video-box';
+          const v = document.createElement('video');
+          v.controls = true;
+          v.playsInline = true;
+          v.autoplay = true;
+          v.src = currentBlobUrl;
+          box.appendChild(v);
+          wrap.appendChild(box);
+        }
+        state.textContent = 'Ready';
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) {
+        state.textContent = `Error: ${e.message}`;
+      }
+    }
+
+    updateUI();
+    if (getToken()) loadList();
+  </script>
+</body>
+</html>
